@@ -55,3 +55,5 @@ This file records the assumptions made while building the Wiremit transfers serv
 - Task 4: CI uses the same disposable PostgreSQL service database for `DATABASE_URL` and `TEST_DATABASE_URL`, because the API tests create their own app with the test URL while the runtime configuration still needs a valid URL.
 - Task 4: CI credentials are fixed fake values scoped to the workflow job, because CI needs deterministic database access but must not depend on repository secrets for an isolated test database.
 - Task 4: The workflow has separate API and web jobs and does not build container images, because the brief makes image building optional and the two checks do not depend on one another.
+- Final documentation: The local API test recipe uses PostgreSQL 16 in a disposable Docker container on host port 5434, because the tests require a real database and recreate its tables.
+- Final documentation: Hosted GitHub Actions remains unverified because this repository was not pushed; README wording distinguishes local YAML/test checks from a hosted CI run.

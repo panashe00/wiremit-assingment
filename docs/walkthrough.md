@@ -111,3 +111,14 @@ Likely interview questions:
 2. **Why run as a non-root user?** The API only needs to listen on its port and read its files, so root privileges add unnecessary risk.
 3. **Why use `python:3.12-slim`?** It provides the required Python runtime with a smaller base image than the full distribution.
 4. **What does `PYTHONUNBUFFERED=1` do?** It makes logs appear promptly in the container output.
+
+## Task 4: Web Docker image
+
+`web/Dockerfile` uses a Node 22 Alpine stage to install the lockfile's dependencies and build Vite assets. Its `VITE_API_URL` build argument sets the API origin that Vite embeds in those static assets. A second Nginx Alpine stage serves only `dist/`, so Node and npm are not part of the serving image. `web/.dockerignore` excludes local dependency trees, prior builds, credentials, editor files, and Git metadata.
+
+Likely interview questions:
+
+1. **Why is the web image multi-stage?** Only the compiled static files are needed to serve the app; the build tools stay out of the final image.
+2. **Why is `VITE_API_URL` a build argument?** Vite resolves environment variables while compiling, so changing the browser API origin requires rebuilding the static assets.
+3. **Why does Nginx listen on port 80?** It is the standard HTTP port inside the static serving container; Compose can map it to any chosen host port.
+4. **Why copy the lockfile before source files?** Dependency installation can be cached while frontend source changes.

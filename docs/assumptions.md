@@ -41,3 +41,6 @@ This file records the assumptions made while building the Wiremit transfers serv
 - Task 4: The API container runs as UID/GID 10001, because the process does not need root privileges to serve requests.
 - Task 4: The API image excludes tests and local Python environments, because only the app and pinned runtime dependencies are needed to serve requests.
 - Task 4: `requirements.txt` is copied and installed before `app/`, because code changes should be able to reuse Docker's cached dependency layer.
+- Task 4: The Vite API URL is supplied at image build time, because Vite substitutes `VITE_*` variables into static JavaScript during compilation.
+- Task 4: Nginx serves the web build on container port 80, because the frontend is a static single-page app after Vite builds it.
+- Task 4: The Node build image uses the Node 22 Alpine line, because the existing Vite version requires a recent Node 22 runtime and this stage is discarded from the final image.

@@ -14,6 +14,7 @@ export function TransferForm({
   recipientsLoading = false,
   recipientsError = "",
   submitting = false,
+  locked = false,
   submitError = "",
 }) {
   const [amount, setAmount] = useState("");
@@ -71,7 +72,7 @@ export function TransferForm({
             id="customer"
             value={selectedCustomerId}
             onChange={handleCustomerChange}
-            disabled={customersLoading || submitting}
+            disabled={customersLoading || submitting || locked}
             required
           >
             <option value="">{customersLoading ? "Loading customers…" : "Select a customer"}</option>
@@ -95,7 +96,7 @@ export function TransferForm({
             id="recipient"
             value={selectedRecipientId}
             onChange={handleRecipientChange}
-            disabled={!selectedCustomerId || recipientsLoading || submitting}
+            disabled={!selectedCustomerId || recipientsLoading || submitting || locked}
             required
           >
             <option value="">
@@ -121,6 +122,7 @@ export function TransferForm({
               placeholder="0.00"
               value={amount}
               onChange={handleAmountChange}
+              disabled={submitting || locked}
               aria-invalid={submitted && Boolean(amountError)}
               aria-describedby="amount-help amount-error"
               required
@@ -169,8 +171,12 @@ export function TransferForm({
           <p className="form-error" role="alert">{submitError}</p>
         ) : null}
 
-        <button className="primary-button submit-button" type="submit" disabled={submitting}>
-          {submitting ? "Creating transfer…" : "Create transfer"}
+        <button
+          className="primary-button submit-button"
+          type="submit"
+          disabled={submitting || locked}
+        >
+          {submitting ? "Creating transfer…" : locked ? "Updating transfer…" : "Create transfer"}
         </button>
       </form>
     </section>

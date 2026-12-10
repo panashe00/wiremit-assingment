@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 
 import {
+  cancelTransfer,
   createTransfer,
   getCustomerRecipients,
   getCustomerTransfers,
   getCustomers,
 } from "./api.js";
 import { TransferForm } from "./components/TransferForm.jsx";
+import { TransferList } from "./components/TransferList.jsx";
 
 function TransferConfirmation({ transfer }) {
   if (!transfer) return null;
@@ -36,6 +38,10 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [createdTransfer, setCreatedTransfer] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [cancellingId, setCancellingId] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,9 +85,13 @@ export default function App() {
     setTransfersLoading(true);
     setTransfersError("");
 
-    getCustomerTransfers(selectedCustomerId, undefined, {
+    getCustomerTransfers(
+      selectedCustomerId,
+      statusFilter === "All" ? undefined : statusFilter,
+      {
       signal: controller.signal,
-    })
+      },
+    )
       .then(setTransfers)
       .catch((error) => {
         if (error.name !== "AbortError") setTransfersError(error.message);
@@ -91,11 +101,12 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [selectedCustomerId]);
+  }, [selectedCustomerId, statusFilter]);
 
   function handleCustomerChange(customerId) {
     setSelectedCustomerId(customerId);
     setSelectedRecipientId("");
+    setStatusFilter("All");
     setRecipients([]);
     setTransfers([]);
     setRecipientsLoading(Boolean(customerId));
@@ -104,6 +115,8 @@ export default function App() {
     setTransfersError("");
     setCreatedTransfer(null);
     setSubmitError("");
+    setActionError("");
+    setActionMessage("");
   }
 
   async function handleCreateTransfer(transfer) {
@@ -119,7 +132,10 @@ export default function App() {
       setTransfersError("");
 
       try {
-        const updatedTransfers = await getCustomerTransfers(transfer.customerId);
+        const updatedTransfers = await getCustomerTransfers(
+          transfer.customerId,
+          statusFilter === "All" ? undefined : statusFilter,
+        );
         setTransfers(updatedTransfers);
       } catch (error) {
         setTransfersError(error.message);
@@ -131,6 +147,33 @@ export default function App() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleCancelTransfer(transferId) {
+    setCancellingId(String(transferId));
+    setActionError("");
+    setActionMessage("");
+
+    try {
+      const cancelled = await cancelTransfer(transferId);
+      setActionMessage(`Transfer #${cancelled.id} cancelled successfully.`);
+      const updatedTransfers = await getCustomerTransfers(
+        selectedCustomerId,
+        statusFilter === "All" ? undefined : statusFilter,
+      );
+      setTransfers(updatedTransfers);
+      setTransfersError("");
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
+  function handleStatusFilterChange(nextStatus) {
+    setStatusFilter(nextStatus);
+    setActionError("");
+    setActionMessage("");
   }
 
   return (
@@ -187,45 +230,27 @@ export default function App() {
             recipientsLoading={recipientsLoading}
             recipientsError={recipientsError}
             submitting={submitting}
+            locked={Boolean(cancellingId)}
             submitError={submitError}
           />
 
-          <section className="panel history-panel" aria-labelledby="history-title">
-            <div className="panel-heading">
-              <div>
-                <p className="eyebrow">Your activity</p>
-                <h2 id="history-title">Transfer history</h2>
-              </div>
-              <span className="history-count">
-                {selectedCustomerId
-                  ? `${transfers.length} transfers`
-                  : "No customer selected"}
-              </span>
-            </div>
-
+          <div className="history-column">
             <TransferConfirmation transfer={createdTransfer} />
-
-            {!selectedCustomerId ? (
-              <div className="empty-state">
-                <span className="empty-mark" aria-hidden="true">01</span>
-                <strong>Your transfers will appear here.</strong>
-                <span>Select a customer to view their recent activity.</span>
-              </div>
-            ) : transfersLoading ? (
-              <p className="loading-state" role="status">Loading transfers…</p>
-            ) : transfersError ? (
-              <p className="form-error" role="alert">{transfersError}</p>
-            ) : transfers.length === 0 ? (
-              <div className="empty-state">
-                <strong>No transfers yet.</strong>
-                <span>Create the first one with the form.</span>
-              </div>
-            ) : (
-              <p className="loading-state">
-                Transfers are ready to review. The history table appears here next.
-              </p>
-            )}
-          </section>
+            <TransferList
+              customerSelected={Boolean(selectedCustomerId)}
+              transfers={transfers}
+              recipients={recipients}
+              loading={transfersLoading}
+              error={transfersError}
+              statusFilter={statusFilter}
+              onStatusFilterChange={handleStatusFilterChange}
+              onCancel={handleCancelTransfer}
+              cancellingId={cancellingId}
+              busy={submitting || Boolean(cancellingId)}
+              actionError={actionError}
+              actionMessage={actionMessage}
+            />
+          </div>
         </div>
       </main>
     </div>

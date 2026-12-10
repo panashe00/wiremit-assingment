@@ -12,6 +12,7 @@ export function TransferForm({
   onSubmit,
   customersLoading = false,
   recipientsLoading = false,
+  recipientsError = "",
   submitting = false,
   submitError = "",
 }) {
@@ -80,6 +81,12 @@ export function TransferForm({
               </option>
             ))}
           </select>
+          {selectedCustomerId && !recipientsLoading && !recipientsError && recipients.length === 0 ? (
+            <small>This customer has no saved recipients.</small>
+          ) : null}
+          {recipientsError ? (
+            <p className="field-error" role="alert">{recipientsError}</p>
+          ) : null}
         </div>
 
         <div className="form-field">

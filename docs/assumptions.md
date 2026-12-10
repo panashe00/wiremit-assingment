@@ -26,3 +26,14 @@ This file records the assumptions made while building the Wiremit transfers serv
 - Task 3: CORS allows only the configured `WEB_ORIGIN`, and is disabled when that variable is unset, because browser access should be limited to the configured web app.
 - Task 3: Transfer money is returned as two-decimal strings and timestamps as UTC ISO 8601 ending in `Z`, because JSON numbers can lose decimal formatting and the API contract asks for UTC timestamps.
 - Task 3: The development database from the previous task remains the live demo target while tests use a separate disposable database, because tests recreate schema and seed data.
+
+- Web UI: No customer is selected by default, because the sender should choose whose transfers to view and create explicitly.
+- Web UI: Recipient names in history are resolved from the selected customer's existing recipient list, because the transfer history API returns recipient IDs and no extra endpoint is permitted.
+- Web UI: Amount text is parsed strictly as a decimal string and sent to the API as a string, because currency values should not pass through JavaScript floating-point arithmetic.
+- Web UI: The fee preview is labeled as an estimate and the successful confirmation uses the server response, because the API remains the source of truth.
+- Web UI: The browser rejects whitespace, signs, exponent notation, excess decimal places, and values outside USD 10.00 to USD 1,000.00, because those formats do not match the accepted money input.
+- Web UI: History uses the API's newest-first ordering and sends a status filter only when the user chooses one, because the backend owns ordering and filtering.
+- Web UI: A cancel action is shown only for PENDING rows, because the API permits cancellation only in that state.
+- Web UI: Failed fetch requests show the API's error field when available and a generic connection message otherwise, because the page needs to remain usable when the backend is unavailable.
+- Web UI: The fee helper uses BigInt cents and Node's built-in test runner, because exact cent arithmetic and a small test suite do not need additional libraries.
+- Web UI: VITE_API_URL defaults to http://localhost:8000, because the local development API runs there and deployments can override the URL.

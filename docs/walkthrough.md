@@ -55,3 +55,25 @@ Likely interview questions:
 3. **What does the partial index do?** It indexes creation times only for PENDING transfers, which keeps query (a)'s overdue search focused on rows it can return.
 4. **Why use `NOT EXISTS` for customers with no transfers?** It directly checks for the absence of a matching transfer and returns each customer at most once.
 5. **Why do monthly totals include pending transfers?** The task excludes only FAILED and CANCELLED statuses, so pending and paid transfers count under that stated assumption.
+
+## Task 3: FastAPI transfers API
+
+`api/app/db.py` builds a psycopg 3 connection pool from `DATABASE_URL`, or from the `POSTGRES_*` environment variables when a URL is not supplied. The FastAPI lifespan opens the pool at startup and closes it at shutdown. There are no credentials embedded in the source. `api/tests/conftest.py` points tests at `TEST_DATABASE_URL`, then reloads the real schema and seed before each test; it uses a separate database because those SQL files deliberately recreate tables.
+
+`api/app/schemas.py` defines the POST request shape and transfer response shape. IDs must be integers. Amounts may be JSON numbers or numeric strings; they are converted with `Decimal(str(value))`, must be finite, use at most two decimal places, and stay in the USD 10.00–1,000.00 range. The fee helper remains responsible for fee arithmetic. Transfer money is rendered as a two-decimal string, and timestamps are converted to UTC ISO 8601 with a `Z` suffix.
+
+`api/app/repository.py` contains the SQL. Every user-supplied value is sent separately as a psycopg `%s` parameter, so an ID or status string is never pasted into SQL. Separate fixed queries handle status-filtered and unfiltered lists. Inserts and state changes use PostgreSQL `RETURNING` so the API returns the row PostgreSQL actually stored.
+
+`api/app/main.py` owns the app factory, CORS, validation/error handlers, and routes. The validation handler changes FastAPI's default 422 response to 400 so malformed JSON, missing fields, wrong types, and invalid amounts share the requested client-error behavior. POST also returns 400 for an unknown customer, unknown recipient, or a recipient belonging to another customer. Reads return 404 for missing rows; cancellation returns 409 when a row exists but is no longer PENDING; `/health` returns 503 when its database check fails.
+
+Cancellation runs one conditional statement: `UPDATE transfers SET status='CANCELLED' WHERE id=%s AND status='PENDING' RETURNING ...`. PostgreSQL checks and changes the state in that one operation, so two requests cannot both cancel the same pending transfer. If the update finds no row, a follow-up lookup distinguishes a missing transfer (404) from an existing transfer in another status (409).
+
+`api/tests/test_api.py` uses FastAPI's test client and a real PostgreSQL database. It covers successful and invalid transfers, decimal parsing, each route, error codes, status filtering, list ordering, cancellation, and database unavailability. The `WEB_ORIGIN` setting enables CORS for one origin; with it unset, the API does not allow cross-origin browser requests.
+
+Likely interview questions:
+
+1. **Why does the API return 400 instead of FastAPI's default 422?** The task requires malformed and invalid client input to use 400, and the shared handler gives those errors a readable, consistent body.
+2. **Why use SQL parameters instead of building query strings?** Parameters keep values separate from SQL syntax, prevent injection, and let PostgreSQL handle the correct data types.
+3. **Why is cancellation a conditional `UPDATE`?** It makes the PENDING check and state change atomic, which prevents a race between concurrent cancel requests.
+4. **Why does a missing transfer return 404 but an already-paid cancellation return 409?** The first means the resource does not exist; the second means it exists but cannot perform the requested state change.
+5. **Why keep a separate test database?** Each API test reloads schema and seed data, so isolation prevents the test fixture from resetting the demo database.

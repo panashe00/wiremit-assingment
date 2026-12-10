@@ -129,6 +129,8 @@ Likely interview questions:
 
 The schema and seed files are read-only mounts under PostgreSQL's initialization directory. PostgreSQL runs them only for a new, empty data volume, so ordinary `docker compose down` preserves rows and `docker compose down -v` deletes the volume so a later `up` reloads the demo data. `queries.sql` is mounted read-only at `/workspace/queries.sql`, away from the initialization directory, so each report can be run manually with `docker compose exec db psql ... -f /workspace/queries.sql`.
 
+The database health check probes TCP on `127.0.0.1`, so it does not report ready while PostgreSQL is running its socket-only initialization server. Published API and web ports bind to host loopback because the demo API has no authentication. In `.env.example`, the browser API URL follows `API_PORT` and the allowed CORS origin follows `WEB_PORT`; override those values when using a non-local hostname.
+
 Likely interview questions:
 
 1. **Why does the API wait for the database health check?** A started database container may not yet accept connections; the check waits for PostgreSQL readiness.

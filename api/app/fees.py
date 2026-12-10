@@ -1,6 +1,6 @@
 """Fee calculations for USD transfers."""
 
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, DecimalException, ROUND_HALF_UP
 
 
 CENT = Decimal("0.01")
@@ -19,7 +19,7 @@ def _to_decimal(amount: Decimal | int | str | float) -> Decimal:
             value = Decimal(str(amount))
         else:
             value = Decimal(amount)
-    except (InvalidOperation, TypeError, ValueError) as error:
+    except (DecimalException, TypeError, ValueError) as error:
         raise ValueError("amount must be a finite number") from error
 
     if not value.is_finite():
@@ -36,7 +36,7 @@ def calculate_fee(amount: Decimal | int | str | float) -> Decimal:
     # The old 0.3 value meant 30%; Decimal("0.03") is the correct 3% rate.
     try:
         percentage_fee = (value * FEE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
-    except InvalidOperation as error:
+    except DecimalException as error:
         raise ValueError("amount cannot be represented to cents") from error
 
     # The old `fee == 2` compared values and never applied the minimum fee.
@@ -57,7 +57,7 @@ def calculate_total(
         rounded_amount = value.quantize(CENT, rounding=ROUND_HALF_UP)
         fee = calculate_fee(value)
         total = (rounded_amount + fee).quantize(CENT, rounding=ROUND_HALF_UP)
-    except InvalidOperation as error:
+    except DecimalException as error:
         raise ValueError("amount cannot be represented to cents") from error
 
     return rounded_amount, fee, total

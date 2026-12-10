@@ -95,3 +95,8 @@ def test_calculate_fee_rejects_invalid_and_non_finite_inputs(amount):
 def test_calculate_total_rejects_invalid_amount():
     with pytest.raises(ValueError, match="amount"):
         calculate_total("not-money")
+
+
+def test_calculate_fee_turns_decimal_overflow_into_value_error():
+    with pytest.raises(ValueError, match="amount cannot be represented to cents"):
+        calculate_fee(Decimal("1e999999999"))

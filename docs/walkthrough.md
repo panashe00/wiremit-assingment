@@ -77,3 +77,26 @@ Likely interview questions:
 3. **Why is cancellation a conditional `UPDATE`?** It makes the PENDING check and state change atomic, which prevents a race between concurrent cancel requests.
 4. **Why does a missing transfer return 404 but an already-paid cancellation return 409?** The first means the resource does not exist; the second means it exists but cannot perform the requested state change.
 5. **Why keep a separate test database?** Each API test reloads schema and seed data, so isolation prevents the test fixture from resetting the demo database.
+
+
+## Web frontend: React and Vite
+
+The web app is a single page for creating transfers and reviewing one customer's transfer history. The layout places a labeled transfer form beside the history on wide screens and stacks the sections on narrow screens. It uses plain CSS and native form controls, keeping the dependencies small.
+
+The web/package.json file pins React, React DOM, Vite, and the React Vite plugin and defines the dev, build, and test commands. package-lock.json makes npm ci repeatable. index.html supplies the page title, responsive viewport, and React mount. vite.config.js enables the React plugin. web/.env.example documents VITE_API_URL without containing a secret.
+
+In src/main.jsx, React mounts the page and its stylesheet. src/App.jsx owns the customer selection and loading state. It loads customers first, then loads recipients and transfer history for the selected customer. Separate AbortControllers stop stale lookup responses from replacing data after the customer changes. A successful create shows the values returned by the API and refreshes history.
+
+src/api.js keeps fetch calls in one place. It uses VITE_API_URL or defaults to the local API. HTTP failures show the API's error message; a failed network request shows a connection message, and a non-JSON error falls back to an HTTP status message. The amount is sent as a string.
+
+src/feePreview.js parses the amount text into BigInt cents. It calculates the percentage fee with integer math and half-up rounding, then applies the USD 2.00 minimum. It formats the amount, fee, and total to two decimals. The form labels this result as an estimate; the server response is shown after creation. src/feePreview.test.js covers the minimum and maximum amounts, USD 66.66, USD 100.50, and invalid formatting. src/api.test.js checks the string request body, API error messages, and network failure using Node's built-in test runner.
+
+src/components/TransferForm.jsx contains the labeled customer, recipient, and amount controls, client-side validation, the fee estimate, and the create button. src/components/TransferList.jsx renders server-ordered history, the status filter, and a cancel button only for PENDING transfers. src/components/StatusBadge.jsx gives each status a distinct color while keeping its text visible. src/styles.css supplies the responsive layout, readable colors, visible focus rings, and compact status and error styles.
+
+Likely interview questions:
+
+1. **Why does the browser use integer cents for its fee estimate?** JavaScript floating-point values can represent decimal fractions approximately; integer cents make the preview's half-up rounding predictable.
+2. **Why is the amount sent as a string?** It preserves the user's decimal text until the API parses it as Decimal, avoiding a floating-point conversion in the browser.
+3. **Why does the page show an estimate and then a server confirmation?** The local calculation helps the user understand the expected cost, while the API validates and stores the authoritative values.
+4. **Why abort requests when the customer changes?** It prevents a slow response for the previous customer from replacing the current customer's recipients or transfers.
+5. **Why is there no cancel button on PAID, FAILED, or CANCELLED transfers?** The service only permits cancellation from PENDING; hiding the action keeps the page aligned with that state rule.

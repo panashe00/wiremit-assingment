@@ -100,3 +100,51 @@ Likely interview questions:
 3. **Why does the page show an estimate and then a server confirmation?** The local calculation helps the user understand the expected cost, while the API validates and stores the authoritative values.
 4. **Why abort requests when the customer changes?** It prevents a slow response for the previous customer from replacing the current customer's recipients or transfers.
 5. **Why is there no cancel button on PAID, FAILED, or CANCELLED transfers?** The service only permits cancellation from PENDING; hiding the action keeps the page aligned with that state rule.
+
+## Task 4: API Docker image
+
+`api/Dockerfile` builds the existing FastAPI app on `python:3.12-slim`. It copies and installs the pinned `requirements.txt` before copying the app, so ordinary code edits do not force Docker to reinstall dependencies. `api/.dockerignore` keeps local credentials, virtual environments, caches, and tests out of the build context. The image sets Python's no-bytecode and unbuffered-output flags, runs Uvicorn on `0.0.0.0:8000`, and switches to UID/GID 10001 before starting the server.
+
+Likely interview questions:
+
+1. **Why copy requirements before app code?** Docker can reuse the dependency installation layer when only application files change.
+2. **Why run as a non-root user?** The API only needs to listen on its port and read its files, so root privileges add unnecessary risk.
+3. **Why use `python:3.12-slim`?** It provides the required Python runtime with a smaller base image than the full distribution.
+4. **What does `PYTHONUNBUFFERED=1` do?** It makes logs appear promptly in the container output.
+
+## Task 4: Web Docker image
+
+`web/Dockerfile` uses a Node 22 Alpine stage to install the lockfile's dependencies and build Vite assets. Its `VITE_API_URL` build argument sets the API origin that Vite embeds in those static assets. A second Nginx Alpine stage serves only `dist/`, so Node and npm are not part of the serving image. `web/.dockerignore` excludes local dependency trees, prior builds, credentials, editor files, and Git metadata.
+
+Likely interview questions:
+
+1. **Why is the web image multi-stage?** Only the compiled static files are needed to serve the app; the build tools stay out of the final image.
+2. **Why is `VITE_API_URL` a build argument?** Vite resolves environment variables while compiling, so changing the browser API origin requires rebuilding the static assets.
+3. **Why does Nginx listen on port 80?** It is the standard HTTP port inside the static serving container; Compose can map it to any chosen host port.
+4. **Why copy the lockfile before source files?** Dependency installation can be cached while frontend source changes.
+
+## Task 4: Environment and Compose stack
+
+`.env.example` lists the Compose settings with local placeholders and a reminder to replace the password outside local use. Copy it to the ignored `.env` file before running Compose. `docker-compose.yml` builds the API and web images, starts PostgreSQL 16, and maps the API and Nginx ports to the host. The DB health check uses `pg_isready`; Compose waits for it before starting the API, whose own health check calls `/health`, and waits for the API before starting the web container.
+
+The schema and seed files are read-only mounts under PostgreSQL's initialization directory. PostgreSQL runs them only for a new, empty data volume, so ordinary `docker compose down` preserves rows and `docker compose down -v` deletes the volume so a later `up` reloads the demo data. `queries.sql` is mounted read-only at `/workspace/queries.sql`, away from the initialization directory, so each report can be run manually with `docker compose exec db psql ... -f /workspace/queries.sql`.
+
+The database health check probes TCP on `127.0.0.1`, so it does not report ready while PostgreSQL is running its socket-only initialization server. Published API and web ports bind to host loopback because the demo API has no authentication. In `.env.example`, the browser API URL follows `API_PORT` and the allowed CORS origin follows `WEB_PORT`; override those values when using a non-local hostname.
+
+Likely interview questions:
+
+1. **Why does the API wait for the database health check?** A started database container may not yet accept connections; the check waits for PostgreSQL readiness.
+2. **When do the schema and seed SQL files run?** Only when PostgreSQL initializes an empty data directory; deleting the named volume triggers a fresh demo database.
+3. **Why is `queries.sql` mounted separately?** It is a report to run when requested, not a script that should run automatically at DB startup.
+4. **Why does the web build get its API URL through an argument?** The browser JavaScript is compiled into static files, so the URL has to be included during the image build.
+
+## Task 4: GitHub Actions CI
+
+`.github/workflows/ci.yml` runs on every push and pull request with read-only repository permissions. The `api-tests` job starts a PostgreSQL 16 service container with `pg_isready`, sets CI-only database URLs, loads the existing schema and seed with `psql`, installs pinned API dependencies, and runs pytest against the real service. The `web-build` job installs Node 22.12.0 with npm caching, runs `npm ci` and the existing web tests, then builds the Vite app. These jobs are independent, so each reports its own result.
+
+Likely interview questions:
+
+1. **Why does CI start a PostgreSQL service instead of mocking database calls?** The API tests exercise SQL constraints, transactions, and queries against the real database implementation.
+2. **Why load schema and seed before pytest if tests reload them?** It verifies the checked-in SQL files can initialize a fresh CI database; the test fixture then resets data to keep each test deterministic.
+3. **Why use fake credentials in the workflow?** They are temporary values for an isolated CI service and do not grant access to any external database.
+4. **Why split API and web into separate jobs?** Their checks use different tools and can run independently, which keeps failures easy to identify.

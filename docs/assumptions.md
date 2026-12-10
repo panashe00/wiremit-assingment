@@ -37,3 +37,21 @@ This file records the assumptions made while building the Wiremit transfers serv
 - Web UI: Failed fetch requests show the API's error field when available and a generic connection message otherwise, because the page needs to remain usable when the backend is unavailable.
 - Web UI: The fee helper uses BigInt cents and Node's built-in test runner, because exact cent arithmetic and a small test suite do not need additional libraries.
 - Web UI: VITE_API_URL defaults to http://localhost:8000, because the local development API runs there and deployments can override the URL.
+
+- Task 4: The API container runs as UID/GID 10001, because the process does not need root privileges to serve requests.
+- Task 4: The API image excludes tests and local Python environments, because only the app and pinned runtime dependencies are needed to serve requests.
+- Task 4: `requirements.txt` is copied and installed before `app/`, because code changes should be able to reuse Docker's cached dependency layer.
+- Task 4: The Vite API URL is supplied at image build time, because Vite substitutes `VITE_*` variables into static JavaScript during compilation.
+- Task 4: Nginx serves the web build on container port 80, because the frontend is a static single-page app after Vite builds it.
+- Task 4: The Node build image uses the Node 22 Alpine line, because the existing Vite version requires a recent Node 22 runtime and this stage is discarded from the final image.
+- Task 4: The Compose API connects to host `db` on container port 5432, because Compose's service DNS name is reachable from the API container.
+- Task 4: PostgreSQL schema and seed mounts are initialization scripts and run only when the named data volume is empty, because the official image does not rerun init scripts on existing databases.
+- Task 4: `db/queries.sql` is mounted separately from the init directory, because report queries should be runnable on demand without executing during database initialization.
+- Task 4: The API starts only after the database health check succeeds, and the web starts only after the API health check succeeds, because startup ordering alone does not prove dependencies can serve requests.
+- Task 4: Host ports default to 8000 and 5173 and database defaults are local-only, because the example file should work on a developer machine without pretending to be production configuration.
+- Task 4 review fix: The PostgreSQL health check probes `127.0.0.1` over TCP, because the official image uses a socket-only temporary server while initialization scripts run.
+- Task 4 review fix: Published API and web ports bind only to host loopback, because the local demo has no authentication and should not be exposed to the network by default.
+- Task 4 review fix: Example `WEB_ORIGIN` and `VITE_API_URL` derive from their host port variables, because changing a port to avoid a collision should keep browser requests and CORS aligned.
+- Task 4: CI uses the same disposable PostgreSQL service database for `DATABASE_URL` and `TEST_DATABASE_URL`, because the API tests create their own app with the test URL while the runtime configuration still needs a valid URL.
+- Task 4: CI credentials are fixed fake values scoped to the workflow job, because CI needs deterministic database access but must not depend on repository secrets for an isolated test database.
+- Task 4: The workflow has separate API and web jobs and does not build container images, because the brief makes image building optional and the two checks do not depend on one another.

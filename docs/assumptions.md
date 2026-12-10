@@ -37,3 +37,7 @@ This file records the assumptions made while building the Wiremit transfers serv
 - Web UI: Failed fetch requests show the API's error field when available and a generic connection message otherwise, because the page needs to remain usable when the backend is unavailable.
 - Web UI: The fee helper uses BigInt cents and Node's built-in test runner, because exact cent arithmetic and a small test suite do not need additional libraries.
 - Web UI: VITE_API_URL defaults to http://localhost:8000, because the local development API runs there and deployments can override the URL.
+
+- Task 4: The API container runs as UID/GID 10001, because the process does not need root privileges to serve requests.
+- Task 4: The API image excludes tests and local Python environments, because only the app and pinned runtime dependencies are needed to serve requests.
+- Task 4: `requirements.txt` is copied and installed before `app/`, because code changes should be able to reuse Docker's cached dependency layer.

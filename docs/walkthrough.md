@@ -100,3 +100,14 @@ Likely interview questions:
 3. **Why does the page show an estimate and then a server confirmation?** The local calculation helps the user understand the expected cost, while the API validates and stores the authoritative values.
 4. **Why abort requests when the customer changes?** It prevents a slow response for the previous customer from replacing the current customer's recipients or transfers.
 5. **Why is there no cancel button on PAID, FAILED, or CANCELLED transfers?** The service only permits cancellation from PENDING; hiding the action keeps the page aligned with that state rule.
+
+## Task 4: API Docker image
+
+`api/Dockerfile` builds the existing FastAPI app on `python:3.12-slim`. It copies and installs the pinned `requirements.txt` before copying the app, so ordinary code edits do not force Docker to reinstall dependencies. `api/.dockerignore` keeps local credentials, virtual environments, caches, and tests out of the build context. The image sets Python's no-bytecode and unbuffered-output flags, runs Uvicorn on `0.0.0.0:8000`, and switches to UID/GID 10001 before starting the server.
+
+Likely interview questions:
+
+1. **Why copy requirements before app code?** Docker can reuse the dependency installation layer when only application files change.
+2. **Why run as a non-root user?** The API only needs to listen on its port and read its files, so root privileges add unnecessary risk.
+3. **Why use `python:3.12-slim`?** It provides the required Python runtime with a smaller base image than the full distribution.
+4. **What does `PYTHONUNBUFFERED=1` do?** It makes logs appear promptly in the container output.

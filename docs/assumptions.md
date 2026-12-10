@@ -49,3 +49,6 @@ This file records the assumptions made while building the Wiremit transfers serv
 - Task 4: `db/queries.sql` is mounted separately from the init directory, because report queries should be runnable on demand without executing during database initialization.
 - Task 4: The API starts only after the database health check succeeds, and the web starts only after the API health check succeeds, because startup ordering alone does not prove dependencies can serve requests.
 - Task 4: Host ports default to 8000 and 5173 and database defaults are local-only, because the example file should work on a developer machine without pretending to be production configuration.
+- Task 4: CI uses the same disposable PostgreSQL service database for `DATABASE_URL` and `TEST_DATABASE_URL`, because the API tests create their own app with the test URL while the runtime configuration still needs a valid URL.
+- Task 4: CI credentials are fixed fake values scoped to the workflow job, because CI needs deterministic database access but must not depend on repository secrets for an isolated test database.
+- Task 4: The workflow has separate API and web jobs and does not build container images, because the brief makes image building optional and the two checks do not depend on one another.

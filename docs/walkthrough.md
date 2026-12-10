@@ -135,3 +135,14 @@ Likely interview questions:
 2. **When do the schema and seed SQL files run?** Only when PostgreSQL initializes an empty data directory; deleting the named volume triggers a fresh demo database.
 3. **Why is `queries.sql` mounted separately?** It is a report to run when requested, not a script that should run automatically at DB startup.
 4. **Why does the web build get its API URL through an argument?** The browser JavaScript is compiled into static files, so the URL has to be included during the image build.
+
+## Task 4: GitHub Actions CI
+
+`.github/workflows/ci.yml` runs on every push and pull request with read-only repository permissions. The `api-tests` job starts a PostgreSQL 16 service container with `pg_isready`, sets CI-only database URLs, loads the existing schema and seed with `psql`, installs pinned API dependencies, and runs pytest against the real service. The `web-build` job installs Node 22.12.0 with npm caching, runs `npm ci` and the existing web tests, then builds the Vite app. These jobs are independent, so each reports its own result.
+
+Likely interview questions:
+
+1. **Why does CI start a PostgreSQL service instead of mocking database calls?** The API tests exercise SQL constraints, transactions, and queries against the real database implementation.
+2. **Why load schema and seed before pytest if tests reload them?** It verifies the checked-in SQL files can initialize a fresh CI database; the test fixture then resets data to keep each test deterministic.
+3. **Why use fake credentials in the workflow?** They are temporary values for an isolated CI service and do not grant access to any external database.
+4. **Why split API and web into separate jobs?** Their checks use different tools and can run independently, which keeps failures easy to identify.

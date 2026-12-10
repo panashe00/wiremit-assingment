@@ -33,3 +33,25 @@ Likely interview questions:
 4. **Why does the fee helper not check the USD 10–1,000 limit?** That is API input validation; keeping it out of the fee helper makes the helper responsible only for fee math.
 
 The fee helper also converts Decimal arithmetic overflow into a clear `ValueError` when an extreme finite input cannot be represented to cents. This keeps callers from receiving a low-level Decimal exception.
+
+## Task 1: PostgreSQL schema, sample data, and queries
+
+`db/schema.sql` creates `customers`, `recipients`, and `transfers`. It can be run again because it drops transfer and recipient tables before their parent tables, then recreates them. All primary keys are `BIGINT` identities. Money uses `NUMERIC(12,2)`, which stores decimal cents exactly; a binary float can approximate values such as 0.10 and can make equality checks unreliable. Named checks enforce the amount range, minimum fee, total calculation, and four allowed statuses.
+
+Each recipient has a unique `(id, customer_id)` pair. A transfer has a direct customer foreign key and a composite foreign key to `(recipient_id, customer_id)`. That composite reference makes PostgreSQL reject a transfer if its recipient belongs to a different customer. The customer/created-time index supports customer history in newest-first order. The partial pending-created-time index stores only PENDING transfers and supports query (a)'s status and age filters.
+
+`db/seed.sql` adds four fake customers with generic Zimbabwean names and `example.com` emails, five saved recipients, and twelve transfers. The fees are calculated at 3% with a USD 2.00 minimum, rounded to cents; each total equals amount plus fee. Relative timestamps keep overdue and recent pending examples available, and a timestamp at the current month's start ensures query (b) has current-month data even near a month boundary. Earlier-month rows demonstrate the date filter. The seed advances each identity sequence past its explicit example IDs.
+
+`db/queries.sql` contains three labeled reports:
+
+- **(a)** Finds PENDING transfers older than one hour and shows customer and recipient names with the money values and timestamp. It can use `idx_transfers_pending_created_at`.
+- **(b)** Sums transfer amounts and fees per customer for the current month. It includes pending and paid transfers, excludes failed and cancelled transfers, and sorts by amount sent from highest to lowest.
+- **(c)** Uses `NOT EXISTS` to find customers with no transfers; the example returns Farai Chikore.
+
+Likely interview questions:
+
+1. **Why use `NUMERIC(12,2)` instead of float for money?** Numeric keeps cents exact, so the fee and total checks compare decimal values reliably.
+2. **Why is the recipient foreign key composite?** It checks both recipient ID and customer ID together, preventing one customer from transferring to another customer's saved recipient.
+3. **What does the partial index do?** It indexes creation times only for PENDING transfers, which keeps query (a)'s overdue search focused on rows it can return.
+4. **Why use `NOT EXISTS` for customers with no transfers?** It directly checks for the absence of a matching transfer and returns each customer at most once.
+5. **Why do monthly totals include pending transfers?** The task excludes only FAILED and CANCELLED statuses, so pending and paid transfers count under that stated assumption.

@@ -113,5 +113,5 @@
 - Verify: all files from Tasks 1–4 and both running documentation files.
 
 - [ ] **Step 1: Re-run required checks.** Run the API integration suite against real PostgreSQL and `npm ci`, `npm test`, and `npm run build` in `web/`.
-- [ ] **Step 2: Verify repository hygiene.** Run `git diff --check`, inspect `git status`, confirm `.env` is ignored and untracked, and verify no `.env` or CI-only password is tracked.
+- [ ] **Step 2: Verify repository hygiene.** Run `git diff --check`, inspect `git status`, confirm `.env` is ignored and untracked, verify no actual development password is tracked, and confirm the non-secret example password and fake CI password appear only in `.env.example` and `.github/workflows/ci.yml` respectively.
 - [ ] **Step 3: Review changes.** Inspect the full task diff for all requested Dockerfile, Compose, env, CI, docs, and verification requirements; fix any missed requirements within the owning task before completion.

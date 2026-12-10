@@ -31,3 +31,5 @@ Likely interview questions:
 2. **Why use `ROUND_HALF_UP`?** It makes a half-cent round up in the usual way; for example, 3% of USD 100.50 is USD 3.015, which becomes USD 3.02.
 3. **Where does the percentage exceed the USD 2.00 minimum?** At amounts above USD 66.666…, so USD 66.67 is the first cent amount above the raw crossover; cent rounding still leaves its fee at USD 2.00. The first cent amount whose rounded percentage fee is above USD 2.00 is USD 66.84.
 4. **Why does the fee helper not check the USD 10–1,000 limit?** That is API input validation; keeping it out of the fee helper makes the helper responsible only for fee math.
+
+The fee helper also converts Decimal arithmetic overflow into a clear `ValueError` when an extreme finite input cannot be represented to cents. This keeps callers from receiving a low-level Decimal exception.

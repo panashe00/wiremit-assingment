@@ -1,0 +1,22 @@
+# Local environment and secrets
+/.env
+.venv/
+
+# Python
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# JavaScript build and dependencies
+node_modules/
+dist/
+
+# Editor and IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Operating system files
+.DS_Store
+Thumbs.db

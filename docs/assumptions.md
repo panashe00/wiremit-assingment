@@ -44,3 +44,8 @@ This file records the assumptions made while building the Wiremit transfers serv
 - Task 4: The Vite API URL is supplied at image build time, because Vite substitutes `VITE_*` variables into static JavaScript during compilation.
 - Task 4: Nginx serves the web build on container port 80, because the frontend is a static single-page app after Vite builds it.
 - Task 4: The Node build image uses the Node 22 Alpine line, because the existing Vite version requires a recent Node 22 runtime and this stage is discarded from the final image.
+- Task 4: The Compose API connects to host `db` on container port 5432, because Compose's service DNS name is reachable from the API container.
+- Task 4: PostgreSQL schema and seed mounts are initialization scripts and run only when the named data volume is empty, because the official image does not rerun init scripts on existing databases.
+- Task 4: `db/queries.sql` is mounted separately from the init directory, because report queries should be runnable on demand without executing during database initialization.
+- Task 4: The API starts only after the database health check succeeds, and the web starts only after the API health check succeeds, because startup ordering alone does not prove dependencies can serve requests.
+- Task 4: Host ports default to 8000 and 5173 and database defaults are local-only, because the example file should work on a developer machine without pretending to be production configuration.

@@ -122,3 +122,16 @@ Likely interview questions:
 2. **Why is `VITE_API_URL` a build argument?** Vite resolves environment variables while compiling, so changing the browser API origin requires rebuilding the static assets.
 3. **Why does Nginx listen on port 80?** It is the standard HTTP port inside the static serving container; Compose can map it to any chosen host port.
 4. **Why copy the lockfile before source files?** Dependency installation can be cached while frontend source changes.
+
+## Task 4: Environment and Compose stack
+
+`.env.example` lists the Compose settings with local placeholders and a reminder to replace the password outside local use. Copy it to the ignored `.env` file before running Compose. `docker-compose.yml` builds the API and web images, starts PostgreSQL 16, and maps the API and Nginx ports to the host. The DB health check uses `pg_isready`; Compose waits for it before starting the API, whose own health check calls `/health`, and waits for the API before starting the web container.
+
+The schema and seed files are read-only mounts under PostgreSQL's initialization directory. PostgreSQL runs them only for a new, empty data volume, so ordinary `docker compose down` preserves rows and `docker compose down -v` deletes the volume so a later `up` reloads the demo data. `queries.sql` is mounted read-only at `/workspace/queries.sql`, away from the initialization directory, so each report can be run manually with `docker compose exec db psql ... -f /workspace/queries.sql`.
+
+Likely interview questions:
+
+1. **Why does the API wait for the database health check?** A started database container may not yet accept connections; the check waits for PostgreSQL readiness.
+2. **When do the schema and seed SQL files run?** Only when PostgreSQL initializes an empty data directory; deleting the named volume triggers a fresh demo database.
+3. **Why is `queries.sql` mounted separately?** It is a report to run when requested, not a script that should run automatically at DB startup.
+4. **Why does the web build get its API URL through an argument?** The browser JavaScript is compiled into static files, so the URL has to be included during the image build.

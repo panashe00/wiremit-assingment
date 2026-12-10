@@ -10,6 +10,7 @@ from psycopg_pool import ConnectionPool
 
 def database_connection_info(database_url: str | None = None) -> str:
     """Use DATABASE_URL, or compose connection info from POSTGRES_* settings."""
+    database_url = database_url or os.environ.get("DATABASE_URL")
     if database_url:
         return database_url
 

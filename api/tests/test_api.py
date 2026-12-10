@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
+from psycopg.conninfo import conninfo_to_dict
 
+from app.db import database_connection_info
 from app.main import create_app
 
 
@@ -8,6 +10,18 @@ def test_health_runs_select_one_and_returns_ok(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_database_url_takes_precedence_over_postgres_parts(monkeypatch) -> None:
+    monkeypatch.setenv(
+        "DATABASE_URL", "postgresql://url_user:url_pass@db.example:5432/url_db"
+    )
+    monkeypatch.setenv("POSTGRES_HOST", "parts.example")
+
+    connection_info = conninfo_to_dict(database_connection_info())
+
+    assert connection_info["host"] == "db.example"
+    assert connection_info["dbname"] == "url_db"
 
 
 def test_health_returns_503_when_database_is_unreachable() -> None:
@@ -126,3 +140,109 @@ def test_create_transfer_rejects_recipient_owned_by_another_customer(
 
     assert response.status_code == 400
     assert "belong" in response.json()["error"].lower()
+
+
+def test_get_transfer_returns_transfer_or_404(client: TestClient) -> None:
+    found = client.get("/transfers/1")
+    missing = client.get("/transfers/99999")
+
+    assert found.status_code == 200
+    assert found.json()["id"] == 1
+    assert found.json()["customerId"] == 1
+    assert found.json()["amount"] == "10.00"
+    assert missing.status_code == 404
+    assert "transfer" in missing.json()["error"].lower()
+
+
+def test_malformed_transfer_id_returns_400(client: TestClient) -> None:
+    response = client.get("/transfers/abc")
+
+    assert response.status_code == 400
+    assert response.json().get("error")
+
+
+def test_cancel_pending_transfer_is_atomic_and_returns_cancelled(client: TestClient) -> None:
+    response = client.patch("/transfers/1/cancel")
+    again = client.patch("/transfers/1/cancel")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "CANCELLED"
+    assert again.status_code == 409
+
+
+def test_cancel_paid_transfer_returns_conflict(client: TestClient) -> None:
+    response = client.patch("/transfers/3/cancel")
+
+    assert response.status_code == 409
+    assert "pending" in response.json()["error"].lower()
+
+
+def test_cancel_unknown_transfer_returns_404(client: TestClient) -> None:
+    response = client.patch("/transfers/99999/cancel")
+
+    assert response.status_code == 404
+
+
+def test_customer_transfer_list_is_newest_first(client: TestClient) -> None:
+    response = client.get("/customers/1/transfers")
+    transfers = response.json()
+
+    assert response.status_code == 200
+    assert [transfer["createdAt"] for transfer in transfers] == sorted(
+        (transfer["createdAt"] for transfer in transfers), reverse=True
+    )
+    assert [transfer["id"] for transfer in transfers[:3]] == [1, 12, 2]
+
+
+def test_customer_transfer_list_filters_status_case_insensitively(
+    client: TestClient,
+) -> None:
+    response = client.get("/customers/1/transfers?status=paid")
+
+    assert response.status_code == 200
+    assert response.json()
+    assert {transfer["status"] for transfer in response.json()} == {"PAID"}
+
+
+def test_customer_transfer_list_rejects_invalid_status_safely(client: TestClient) -> None:
+    for status in ("UNKNOWN", "PENDING' OR 1=1 --"):
+        response = client.get("/customers/1/transfers", params={"status": status})
+        assert response.status_code == 400
+        assert response.json().get("error")
+
+
+def test_customer_transfer_list_unknown_customer_returns_404(client: TestClient) -> None:
+    response = client.get("/customers/99999/transfers")
+
+    assert response.status_code == 404
+
+
+def test_list_customers(client: TestClient) -> None:
+    response = client.get("/customers")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 4
+    assert response.json()[0]["name"] == "Tariro Moyo"
+
+
+def test_list_customer_recipients_and_unknown_customer(client: TestClient) -> None:
+    recipients = client.get("/customers/1/recipients")
+    missing = client.get("/customers/99999/recipients")
+
+    assert recipients.status_code == 200
+    assert [recipient["name"] for recipient in recipients.json()] == [
+        "Nyasha Moyo",
+        "Tendai Moyo",
+    ]
+    assert missing.status_code == 404
+
+
+def test_malformed_json_returns_400(client: TestClient) -> None:
+    response = client.post(
+        "/transfers",
+        content='{"customerId": 1, "recipientId": 1,',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 400
+    assert response.json().get("error")

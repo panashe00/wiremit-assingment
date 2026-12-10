@@ -3,6 +3,7 @@
 import os
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from typing import Any
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,7 +13,16 @@ from psycopg.errors import ForeignKeyViolation
 
 from app.db import create_pool, get_pool
 from app.fees import calculate_fee
-from app.repository import customer_exists, insert_transfer, recipient_customer_id
+from app.repository import (
+    cancel_pending_transfer,
+    customer_exists,
+    get_transfer as find_transfer,
+    insert_transfer,
+    list_customer_recipients,
+    list_customer_transfers,
+    list_customers,
+    recipient_customer_id,
+)
 from app.schemas import TransferCreate, TransferResponse
 
 
@@ -104,6 +114,62 @@ def create_app(
                 detail="Customer or recipient is no longer available",
             ) from error
         return TransferResponse.from_row(row)
+
+    @app.get("/transfers/{transfer_id}", response_model=TransferResponse)
+    def read_transfer(
+        transfer_id: int,
+        pool: ConnectionPool = Depends(get_pool),
+    ) -> TransferResponse:
+        row = find_transfer(pool, transfer_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="Transfer not found")
+        return TransferResponse.from_row(row)
+
+    @app.patch("/transfers/{transfer_id}/cancel", response_model=TransferResponse)
+    def cancel_transfer(
+        transfer_id: int,
+        pool: ConnectionPool = Depends(get_pool),
+    ) -> TransferResponse:
+        row = cancel_pending_transfer(pool, transfer_id)
+        if row is not None:
+            return TransferResponse.from_row(row)
+
+        existing = find_transfer(pool, transfer_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Transfer not found")
+        raise HTTPException(
+            status_code=409,
+            detail="Only a PENDING transfer can be cancelled",
+        )
+
+    @app.get("/customers/{customer_id}/transfers", response_model=list[TransferResponse])
+    def read_customer_transfers(
+        customer_id: int,
+        status: str | None = None,
+        pool: ConnectionPool = Depends(get_pool),
+    ) -> list[TransferResponse]:
+        if not customer_exists(pool, customer_id):
+            raise HTTPException(status_code=404, detail="Customer not found")
+        normalized_status = None
+        if status is not None:
+            normalized_status = status.upper()
+            if normalized_status not in {"PENDING", "PAID", "FAILED", "CANCELLED"}:
+                raise HTTPException(status_code=400, detail="Invalid transfer status")
+        rows = list_customer_transfers(pool, customer_id, normalized_status)
+        return [TransferResponse.from_row(row) for row in rows]
+
+    @app.get("/customers")
+    def read_customers(pool: ConnectionPool = Depends(get_pool)) -> list[dict[str, Any]]:
+        return list_customers(pool)
+
+    @app.get("/customers/{customer_id}/recipients")
+    def read_customer_recipients(
+        customer_id: int,
+        pool: ConnectionPool = Depends(get_pool),
+    ) -> list[dict[str, Any]]:
+        if not customer_exists(pool, customer_id):
+            raise HTTPException(status_code=404, detail="Customer not found")
+        return list_customer_recipients(pool, customer_id)
 
     return app
 
